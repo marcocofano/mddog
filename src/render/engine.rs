@@ -468,14 +468,14 @@ impl Engine {
         }
     }
 
-    /// The 1-based source line at the given CSS pixel offset.
+    /// The 1-based source line at `y` CSS pixels.
     pub fn source_line(&self, y: f64) -> Option<u32> {
         let st = self.st.borrow();
         let page = &st.page;
         let y = self.px(y);
         let block = page.blocks.iter().find(|b| b.start > 0 && y < b.top + b.h);
         let last = page.blocks.iter().rfind(|b| b.start > 0);
-        // Footnote rows follow the last mapped block and have source lines of their own.
+        // Footnote rows follow the last mapped block.
         let (top, bottom) = block.map_or_else(|| (last.map_or(0.0, |b| b.top + b.h), f32::INFINITY), |b| (b.top, b.top + b.h));
         let rows = page.numbers.iter().filter(|row| row.top >= top && row.top < bottom);
         rows.clone()

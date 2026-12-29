@@ -1044,7 +1044,6 @@ impl<'a> Layouter<'a> {
                 self.page.text.push(if c + 1 < ncol { '\t' } else { '\n' });
                 laid.push((items, links, anchors, numbers, ty - ty0));
             }
-            // The source line belongs to the whole row.
             if let Some(number) = self.page.numbers.get_mut(number_start) {
                 number.top = row_top;
             }

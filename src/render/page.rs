@@ -174,7 +174,7 @@ pub struct SrcBlock {
     pub tx: (usize, usize),
 }
 
-/// A numbered row's source line, top, and gutter baseline in device pixels.
+/// `top` and `baseline` are in device pixels.
 #[derive(Clone, Copy)]
 pub struct SourceRow {
     pub line: u32,
