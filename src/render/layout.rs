@@ -1026,10 +1026,12 @@ impl<'a> Layouter<'a> {
         // Front matter's table has no head row.
         for (k, ri) in (usize::from(head.is_empty())..nrows).enumerate() {
             self.mark(lines.get(k).copied().unwrap_or(0));
+            let row_top = y0 + top;
+            let number_start = self.page.numbers.len();
             let (cells, tc, hdr) = if ri == 0 { (head, &tch, true) } else { (&rows[ri - 1][..], &tcn, false) };
-            let bgi = if self.th.table_stripes && !hdr && ri % 2 == 0 { Some(self.rect(x, snap(y0 + top), tw, 0.0, self.th.alt_bg, 0.0)) } else { None };
-            self.rect(x, snap(y0 + top), tw, line, bc, 0.0);
-            let ty0 = y0 + top + bw + pady;
+            let bgi = if self.th.table_stripes && !hdr && ri % 2 == 0 { Some(self.rect(x, snap(row_top), tw, 0.0, self.th.alt_bg, 0.0)) } else { None };
+            self.rect(x, snap(row_top), tw, line, bc, 0.0);
+            let ty0 = row_top + bw + pady;
             let mut laid = vec![];
             for (c, &cw) in colw.iter().enumerate() {
                 let cell: &[Inline] = cells.get(c).map(|v| &v[..]).unwrap_or(&[]);
@@ -1042,16 +1044,17 @@ impl<'a> Layouter<'a> {
                 self.page.text.push(if c + 1 < ncol { '\t' } else { '\n' });
                 laid.push((items, links, anchors, numbers, ty - ty0));
             }
+            // The source line belongs to the whole row.
+            if let Some(number) = self.page.numbers.get_mut(number_start) {
+                number.top = row_top;
+            }
             let content = laid.iter().map(|l| l.4).fold(0.0, f32::max);
             for (k, &(items, links, anchors, numbers, h)) in laid.iter().enumerate() {
                 let end = laid.get(k + 1).map_or((self.page.items.len(), self.page.links.len(), self.fresh_anchors.len(), self.page.numbers.len()), |n| (n.0, n.1, n.2, n.3));
                 let dy = (content - h) / 2.0;
                 if dy > 0.0 {
                     self.page.items[items..end.0].iter_mut().for_each(|it| it.y += dy);
-                    for row in &mut self.page.numbers[numbers..end.3] {
-                        row.top += dy;
-                        row.baseline += dy;
-                    }
+                    self.page.numbers[numbers..end.3].iter_mut().for_each(|n| n.baseline += dy);
                     self.page.links[links..end.1].iter_mut().for_each(|l| l.y += dy);
                     for key in &self.fresh_anchors[anchors..end.2] {
                         if let Some(y) = self.page.anchors.get_mut(key) {
@@ -1062,7 +1065,7 @@ impl<'a> Layouter<'a> {
             }
             let rh = content + 2.0 * pady + bw;
             if let Some(i) = bgi {
-                self.page.items[i].h = snap(y0 + top + rh) - snap(y0 + top);
+                self.page.items[i].h = snap(row_top + rh) - snap(row_top);
             }
             top += rh;
         }

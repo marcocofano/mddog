@@ -937,6 +937,16 @@ fn edit_position_stays_on_a_wrapped_code_line_until_the_next_line_starts() {
 }
 
 #[test]
+fn edit_position_uses_the_top_of_a_table_row_with_unequal_cells() {
+    let e = engine("| Heading | Other |\n| --- | --- |\n| short | upper<br>middle<br>lower<br>last |\n");
+    let upper = word(&e, "upper")[1];
+    let short = word(&e, "short")[1];
+    assert!(upper < short, "the short cell should be centered below the start of the tall cell");
+    assert_eq!(e.source_line(word(&e, "Heading")[1]), Some(1));
+    assert_eq!(e.source_line(upper), Some(3));
+}
+
+#[test]
 fn edit_position_uses_the_rendered_footnote_order() {
     let e = engine("See both notes.[^late][^early]\n\n[^early]: This definition appears first in the source.\n\n[^late]: This definition appears first in the preview.\n");
     let l = e.layout();
