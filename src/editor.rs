@@ -13,10 +13,18 @@ pub fn command(editor: &str, file: &Path) -> Command {
 }
 
 pub fn run(file: &Path) -> Result<(), String> {
+    run_at(file, None)
+}
+
+pub(crate) fn run_at(file: &Path, source_line: Option<u32>) -> Result<(), String> {
     let [visual, editor] = ["VISUAL", "EDITOR"].map(|v| std::env::var(v).ok());
     let line = resolve(visual.as_deref(), editor.as_deref());
     let name = line.split_whitespace().next().and_then(|p| Path::new(p).file_name()).map_or_else(|| line.to_string(), |n| n.to_string_lossy().into_owned());
     let mut c = command(line, file);
+    match source_line {
+        Some(line) => c.env("MDDOG_SOURCE_LINE", line.to_string()),
+        None => c.env_remove("MDDOG_SOURCE_LINE"),
+    };
     let tty = |w: bool| std::fs::OpenOptions::new().read(!w).write(w).open("/dev/tty").map(Stdio::from).unwrap_or_else(|_| Stdio::inherit());
     c.stdin(tty(false)).stdout(tty(true)).stderr(tty(true));
     match c.status() {

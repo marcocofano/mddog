@@ -174,6 +174,14 @@ pub struct SrcBlock {
     pub tx: (usize, usize),
 }
 
+/// A numbered row's source line, top, and gutter baseline in device pixels.
+#[derive(Clone, Copy)]
+pub struct SourceRow {
+    pub line: u32,
+    pub top: f32,
+    pub baseline: f32,
+}
+
 #[derive(Default)]
 pub struct Page {
     pub blocks: Vec<SrcBlock>,
@@ -193,8 +201,7 @@ pub struct Page {
     pub toggles: Vec<(f32, f32, f32, f32, usize)>,
     /// Pending remote images: layout asks, the viewer fetches.
     pub wanted: Vec<String>,
-    /// Each numbered row: its 1-based source line and its baseline (device px).
-    pub numbers: Vec<(u32, f32)>,
+    pub numbers: Vec<SourceRow>,
 }
 
 impl Page {

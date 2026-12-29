@@ -2370,9 +2370,10 @@ impl Viewer {
 
     fn edit(&mut self) {
         let before = self.stamp.clone();
+        let line = self.engine.source_line(self.view_css().0);
         self.leave_screen();
         trace::mark("editor start");
-        let result = editor::run(&self.file);
+        let result = editor::run_at(&self.file, line);
         trace::mark("editor exit");
         self.enter_screen(true);
         match result {

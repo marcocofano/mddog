@@ -238,10 +238,10 @@ pub fn layout(fonts: &mut Fonts, th: &Theme, o: &Opts, doc: &Doc, images: &mut I
     if o.gutter {
         let (asc, desc) = l.fonts.ascent_descent(nf);
         let right = mx - GUTTER_GAP * s;
-        for (n, base) in l.page.numbers.clone() {
-            let label = n.to_string();
+        for SourceRow { line, baseline, .. } in l.page.numbers.clone() {
+            let label = line.to_string();
             let tw = l.fonts.measure(nf, &label);
-            l.push(right - tw, base - asc, tw, asc + desc, Kind::Text { s: label, f: nf, color: th.fg_muted, under: false, strike: false, asc, tx: NO_TEXT });
+            l.push(right - tw, baseline - asc, tw, asc + desc, Kind::Text { s: label, f: nf, color: th.fg_muted, under: false, strike: false, asc, tx: NO_TEXT });
         }
     }
     l.page.h = y + th.page_bottom * s;
@@ -261,11 +261,11 @@ impl<'a> Layouter<'a> {
         }
     }
 
-    /// Numbers the row whose baseline is `base` with the marked line, once.
-    fn take(&mut self, base: f32) {
+    /// Records the marked line once, on its first row.
+    fn take(&mut self, top: f32, baseline: f32) {
         let line = std::mem::take(&mut self.pend).saturating_sub(self.o.line_shift);
-        if line > 0 && self.page.numbers.last().is_none_or(|n| n.0 != line) {
-            self.page.numbers.push((line, base));
+        if line > 0 && self.page.numbers.last().is_none_or(|n| n.line != line) {
+            self.page.numbers.push(SourceRow { line, top, baseline });
         }
     }
 
@@ -400,7 +400,7 @@ impl<'a> Layouter<'a> {
                 let lh = self.fsize * s * self.th.line_height;
                 let base = self.body_base(*y + (rw - lh) / 2.0);
                 self.mark(*line);
-                self.take(base);
+                self.take(*y, base);
                 self.rect(x, *y, w, rw, self.th.rule, 0.0);
                 *y += rw + m;
                 self.page.text.push('\n');
@@ -433,7 +433,7 @@ impl<'a> Layouter<'a> {
                     self.clip = self.page.hscroll.len() as u16;
                 }
                 self.mark(*line);
-                self.take(by + mb.asc);
+                self.take(*y, by + mb.asc);
                 self.emit_math(&mb, bx, by + mb.asc, self.th.text, true);
                 self.clip = old_clip;
                 *y += h + 2.0 * pad + if scroll { 12.0 * s } else { 0.0 };
@@ -716,7 +716,7 @@ impl<'a> Layouter<'a> {
                 (self.ink, self.struck) = (th.task_done, true);
             }
             if it.blocks.is_empty() {
-                self.take(base);
+                self.take(y0, base);
                 *y += lh;
             } else {
                 self.starts_item = true;
@@ -807,7 +807,7 @@ impl<'a> Layouter<'a> {
                 if src > 0 {
                     self.pend = src + *li as u32;
                 }
-                self.take(base + asc);
+                self.take(top, base + asc);
             }
             let mut col = 0usize;
             let mut cursor = *bs;
@@ -894,7 +894,7 @@ impl<'a> Layouter<'a> {
         // The diagram stands for its fence line.
         self.mark(line.saturating_sub(u32::from(!src.is_empty())));
         let base = self.body_base(top);
-        self.take(base);
+        self.take(top, base);
         let item = self.push(dx, top, dw, dh, Kind::Img(bmp.clone()));
         let di = self.page.diagrams.len();
         self.page.copies.push(src.to_string());
@@ -1048,7 +1048,10 @@ impl<'a> Layouter<'a> {
                 let dy = (content - h) / 2.0;
                 if dy > 0.0 {
                     self.page.items[items..end.0].iter_mut().for_each(|it| it.y += dy);
-                    self.page.numbers[numbers..end.3].iter_mut().for_each(|n| n.1 += dy);
+                    for row in &mut self.page.numbers[numbers..end.3] {
+                        row.top += dy;
+                        row.baseline += dy;
+                    }
                     self.page.links[links..end.1].iter_mut().for_each(|l| l.y += dy);
                     for key in &self.fresh_anchors[anchors..end.2] {
                         if let Some(y) = self.page.anchors.get_mut(key) {
@@ -1664,7 +1667,7 @@ impl<'a> Layouter<'a> {
         let mut xs = vec![0.0; line.len()];
         let base = *y + up;
         // A tall row, such as an image's, has its number at its top.
-        self.take(if up + down > 2.0 * lh { *y + asc + half } else { base });
+        self.take(*y, if up + down > 2.0 * lh { *y + asc + half } else { base });
         let mut bg_run: Option<(Bg, f32, f32, FontKey, usize)> = None;
         let mut link_run: Option<(u32, f32, f32)> = None;
         for i in order {

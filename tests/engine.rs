@@ -927,6 +927,25 @@ fn a_row_that_wraps_on_screen_gets_no_number() {
 }
 
 #[test]
+fn edit_position_stays_on_a_wrapped_code_line_until_the_next_line_starts() {
+    let e = engine(&format!("# Heading\n\n```\n{}\nnext\n```\n", "x".repeat(400)));
+    e.lay_out(Frame { width: 300.0, max_width: 300.0, wrap: true, ..e.frame() });
+    let next = e.code_line_y(0, 2).unwrap_or_else(|| unreachable!());
+    assert_eq!(e.source_line(0.0), Some(1));
+    assert_eq!(e.source_line(next - 2.0), Some(4));
+    assert_eq!(e.source_line(next), Some(5));
+}
+
+#[test]
+fn edit_position_uses_the_rendered_footnote_order() {
+    let e = engine("See both notes.[^late][^early]\n\n[^early]: This definition appears first in the source.\n\n[^late]: This definition appears first in the preview.\n");
+    let l = e.layout();
+    let footnotes: Vec<_> = l.numbers.iter().filter(|&&(line, _)| line != 1).map(|&(line, y)| (line, e.source_line(y))).collect();
+    assert_eq!(footnotes, [(5, Some(5)), (3, Some(3))]);
+    assert_eq!(e.source_line(l.height), Some(3));
+}
+
+#[test]
 fn numbers_are_never_searched_or_selected() {
     let e = gutter("alpha beta\n\ngamma\n\ndelta\n");
     assert_eq!(numbers(&e), [1, 3, 5]);

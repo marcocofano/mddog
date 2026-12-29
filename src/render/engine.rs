@@ -464,8 +464,30 @@ impl Engine {
             texts: p.blocks.iter().map(|b| p.text_str(b.tx.0, b.tx.1.min(b.tx.0 + 200))).collect(),
             headings: p.heads.iter().map(|h| (h.level, h.text.clone(), f64::from(h.y) / s)).collect(),
             height: f64::from(p.h) / s,
-            numbers: p.numbers.iter().map(|&(n, base)| (n, f64::from(base) / s)).collect(),
+            numbers: p.numbers.iter().map(|row| (row.line, f64::from(row.baseline) / s)).collect(),
         }
+    }
+
+    /// The 1-based source line at the given CSS pixel offset.
+    pub fn source_line(&self, y: f64) -> Option<u32> {
+        let st = self.st.borrow();
+        let page = &st.page;
+        let y = self.px(y);
+        let block = page.blocks.iter().find(|b| b.start > 0 && y < b.top + b.h);
+        let last = page.blocks.iter().rfind(|b| b.start > 0);
+        // Footnote rows follow the last mapped block and have source lines of their own.
+        let (top, bottom) = block.map_or_else(|| (last.map_or(0.0, |b| b.top + b.h), f32::INFINITY), |b| (b.top, b.top + b.h));
+        let rows = page.numbers.iter().filter(|row| row.top >= top && row.top < bottom);
+        rows.clone()
+            .filter(|row| row.top <= y)
+            .max_by(|a, b| a.top.total_cmp(&b.top))
+            .or_else(|| rows.min_by(|a, b| a.top.total_cmp(&b.top)))
+            .map(|row| row.line)
+            .or_else(|| block.map(|b| b.start))
+            .or_else(|| {
+                let b = last?;
+                Some(page.numbers.iter().filter(|row| row.top >= b.top).max_by(|a, b| a.top.total_cmp(&b.top)).map_or(b.start, |row| row.line))
+            })
     }
 
     pub fn search(&self, q: &str, keep: Option<usize>) -> Vec<Vec<Rect>> {

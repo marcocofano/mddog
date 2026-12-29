@@ -372,6 +372,28 @@ fn visual_wins_over_editor() {
 }
 
 #[test]
+fn the_editor_receives_the_source_line_and_file() {
+    let dir = scratch("editor-source-line");
+    let file = dir.join("a b.md");
+    let handoff = dir.join("handoff");
+    std::fs::write(&file, "\n\n# Heading\n").unwrap();
+    let env = [
+        ("XDG_CONFIG_HOME", dir.to_str().unwrap()),
+        ("MDDOG_SOURCE_LINE", "99"),
+        ("MDDOG_HANDOFF", handoff.to_str().unwrap()),
+        ("VISUAL", r#"sh -c 'printf "%s\n%s\n" "$MDDOG_SOURCE_LINE" "$1" > "$MDDOG_HANDOFF"' sh"#),
+    ];
+    let Viewer { mut child, mut tty, out } = open(file.to_str().unwrap(), 80, &env);
+    let shown = wait_for(&out, 0, b"a=p,");
+    tty.write_all(b"e").unwrap();
+    wait_for(&out, shown + 4, b"a=p,");
+    tty.write_all(b"q").unwrap();
+    assert_eq!(exits_within(&mut child, LIMIT), Some(true));
+    assert_eq!(std::fs::read_to_string(&handoff).unwrap(), format!("3\n{}\n", file.display()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_background_is_filled_after_the_editor() {
     let dir = scratch("edit-bg");
     std::fs::write(dir.join("mddog/config.toml"), "theme = \"obsidian-dark\"\n").unwrap();
